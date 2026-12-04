@@ -679,7 +679,7 @@
     ></textarea>
     <div class="char-count"><span id="charCount">0</span>자 · Shift+Enter로 줄바꿈 · Enter로 번역</div>
 
-    <button class="translate-btn" id="translateBtn" onclick="window.doTranslate()">
+    <button class="translate-btn" id="translateBtn">
       🌐 전체 언어 동시 번역
     </button>
     <button class="clear-btn" onclick="clearAll()">✕ 초기화</button>
@@ -1292,8 +1292,10 @@ async function callMyMemory(text) {
   const translations = {};
   await Promise.all([...activeLangs].map(async code => {
     try {
+      const srcCode = document.getElementById("sourceLang").value;
+      const srcMm = (srcCode === "auto" || !gtMap[srcCode]) ? "ko" : gtMap[srcCode];
       const r = await fetch(
-        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=auto|${gtMap[code]||code}`
+        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${srcMm}|${gtMap[code]||code}`
       );
       const d = await r.json();
       translations[code] = d.responseData?.translatedText || "";
