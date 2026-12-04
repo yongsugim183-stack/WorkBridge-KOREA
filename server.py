@@ -185,7 +185,7 @@ async def translate(req: TranslateRequest):
     src = "auto" if req.source_lang == "auto" else LANGUAGES.get(req.source_lang, {}).get("gt", "auto")
 
     loop = asyncio.get_event_loop()
-    src_gt = src if src != "auto" else LANGUAGES.get(req.source_lang, {}).get("gt", "")
+    src_gt = "ko" if src == "auto" else src
     codes = [code for code in req.target_langs if code in LANGUAGES]
     tasks = []
     skip_same = []
