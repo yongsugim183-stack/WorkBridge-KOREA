@@ -151,7 +151,7 @@ def _translate_one(text: str, src: str, tgt_gt: str) -> str:
     try:
         src_gas = src if src != "auto" else "ko"
         url = f"{_GAS_TRANSLATE_URL}?q={_requests.utils.quote(text)}&target={tgt_gt}&source={src_gas}"
-        r = _http_session.get(url, timeout=10)
+        r = _http_session.get(url, timeout=8)
         data = r.json()
         result = data.get("result", "")
         if result and result.strip() and result != text:
@@ -165,22 +165,13 @@ def _translate_one(text: str, src: str, tgt_gt: str) -> str:
         langpair = f"{src_mm}|{tgt_gt}"
         email = os.environ.get("MYMEMORY_EMAIL", "yongsugim183@gmail.com")
         url = f"https://api.mymemory.translated.net/get?q={_requests.utils.quote(text)}&langpair={langpair}&de={email}"
-        r = _http_session.get(url, timeout=8)
+        r = _http_session.get(url, timeout=6)
         data = r.json()
         result = data.get("responseData", {}).get("translatedText", "")
         if result and result.strip() and result != text and "MYMEMORY WARNING" not in result:
             return result
     except Exception as e:
         print(f"[MyMemory 오류] {tgt_gt}: {e}")
-
-    # 3순위: deep-translator (Google Translate 비공식)
-    try:
-        translator = GoogleTranslator(source=src, target=tgt_gt)
-        result = translator.translate(text)
-        if result and result.strip():
-            return result
-    except Exception as e:
-        print(f"[GoogleTranslator 오류] {tgt_gt}: {e}")
 
     return ""
 
