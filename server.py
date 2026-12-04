@@ -185,20 +185,31 @@ async def translate(req: TranslateRequest):
     src = "auto" if req.source_lang == "auto" else LANGUAGES.get(req.source_lang, {}).get("gt", "auto")
 
     loop = asyncio.get_event_loop()
+    src_gt = src if src != "auto" else LANGUAGES.get(req.source_lang, {}).get("gt", "")
     codes = [code for code in req.target_langs if code in LANGUAGES]
-    tasks = [
-        loop.run_in_executor(_translate_pool, _translate_one, req.text, src, LANGUAGES[code]["gt"])
-        for code in codes
-    ]
-
-    results = await asyncio.gather(*tasks, return_exceptions=True)
-    translations = {}
-    for code, r in zip(codes, results):
-        if isinstance(r, Exception):
-            print(f"[번역오류] {code}: {type(r).__name__}: {r}")
-            translations[code] = ""
+    tasks = []
+    skip_same = []
+    for code in codes:
+        tgt_gt = LANGUAGES[code]["gt"]
+        if tgt_gt == src_gt:
+            skip_same.append(code)
+            tasks.append(None)
         else:
-            translations[code] = r or ""
+            tasks.append(loop.run_in_executor(_translate_pool, _translate_one, req.text, src, tgt_gt))
+
+    results = await asyncio.gather(*[t for t in tasks if t is not None], return_exceptions=True)
+    translations = {}
+    result_iter = iter(results)
+    for code, task in zip(codes, tasks):
+        if task is None:
+            translations[code] = req.text
+        else:
+            r = next(result_iter)
+            if isinstance(r, Exception):
+                print(f"[번역오류] {code}: {type(r).__name__}: {r}")
+                translations[code] = ""
+            else:
+                translations[code] = r or ""
 
     return TranslateResponse(
         source_text=req.text,
