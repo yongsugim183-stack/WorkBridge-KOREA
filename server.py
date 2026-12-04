@@ -141,8 +141,25 @@ class TranslateResponse(BaseModel):
     elapsed_ms: int
 
 
+_GAS_TRANSLATE_URL = os.environ.get(
+    "GAS_TRANSLATE_URL",
+    "https://script.google.com/macros/s/AKfycby1WdUImYPmEFH8nwZ7KMO5YFEUTVBS47RrDiTNraIMJ19w_SzQ7UHLwK0VCTCWP71C/exec"
+)
+
 def _translate_one(text: str, src: str, tgt_gt: str) -> str:
-    # 1순위: MyMemory API (이메일 등록으로 일 10,000단어 무료)
+    # 1순위: Google Apps Script (Google 공식 엔진, 하루 600만자 무료)
+    try:
+        src_gas = src if src != "auto" else "ko"
+        url = f"{_GAS_TRANSLATE_URL}?q={_requests.utils.quote(text)}&target={tgt_gt}&source={src_gas}"
+        r = _http_session.get(url, timeout=10)
+        data = r.json()
+        result = data.get("result", "")
+        if result and result.strip() and result != text:
+            return result
+    except Exception as e:
+        print(f"[GAS 오류] {tgt_gt}: {e}")
+
+    # 2순위: MyMemory API (이메일 등록, 일 10,000단어 무료)
     try:
         src_mm = src if src != "auto" else "ko"
         langpair = f"{src_mm}|{tgt_gt}"
@@ -156,7 +173,7 @@ def _translate_one(text: str, src: str, tgt_gt: str) -> str:
     except Exception as e:
         print(f"[MyMemory 오류] {tgt_gt}: {e}")
 
-    # 2순위: deep-translator (Google Translate 비공식)
+    # 3순위: deep-translator (Google Translate 비공식)
     try:
         translator = GoogleTranslator(source=src, target=tgt_gt)
         result = translator.translate(text)
