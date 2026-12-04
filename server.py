@@ -142,11 +142,12 @@ class TranslateResponse(BaseModel):
 
 
 def _translate_one(text: str, src: str, tgt_gt: str) -> str:
-    # 1순위: MyMemory API (무료 공식)
+    # 1순위: MyMemory API (이메일 등록으로 일 10,000단어 무료)
     try:
         src_mm = src if src != "auto" else "ko"
         langpair = f"{src_mm}|{tgt_gt}"
-        url = f"https://api.mymemory.translated.net/get?q={_requests.utils.quote(text)}&langpair={langpair}"
+        email = os.environ.get("MYMEMORY_EMAIL", "yongsugim183@gmail.com")
+        url = f"https://api.mymemory.translated.net/get?q={_requests.utils.quote(text)}&langpair={langpair}&de={email}"
         r = _http_session.get(url, timeout=8)
         data = r.json()
         result = data.get("responseData", {}).get("translatedText", "")
