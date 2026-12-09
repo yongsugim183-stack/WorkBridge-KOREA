@@ -240,6 +240,21 @@
     }
     .clear-btn:hover { background: var(--surface2); color: var(--text); }
 
+    /* 강의 스크립트 */
+    .script-box { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .script-box summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); }
+    .script-box textarea { width: 100%; min-height: 140px; margin-top: 10px; padding: 10px; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; resize: vertical; box-sizing: border-box; }
+    .script-actions, .script-nav { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+    .script-actions button, .script-nav button { padding: 7px 12px; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; cursor: pointer; }
+    .script-nav button.primary { flex: 1; background: linear-gradient(135deg,#6366f1,#a855f7); border: none; font-weight: 600; }
+    .script-info, .script-hint { font-size: 12px; color: var(--text-muted); }
+    .script-hint { margin-top: 6px; }
+    .script-list { margin-top: 10px; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .script-seg { display: flex; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; line-height: 1.5; cursor: pointer; color: var(--text-muted); }
+    .script-seg .no { flex: none; font-weight: 700; }
+    .script-seg.done { opacity: .55; }
+    .script-seg.current { border-color: #a855f7; background: rgba(168,85,247,.15); color: var(--text); }
+
     /* 언어 선택 토글 */
     .lang-selector {
       display: flex;
@@ -683,6 +698,24 @@
       🌐 전체 언어 동시 번역
     </button>
     <button class="clear-btn" onclick="clearAll()">✕ 초기화</button>
+
+    <!-- 강의 스크립트 순차통역 -->
+    <details class="script-box" id="scriptBox">
+      <summary>📚 강의 스크립트 (구간별 순차통역)</summary>
+      <textarea id="scriptInput" placeholder="강의 스크립트를 붙여넣으세요. 빈 줄(문단) 기준으로 구간이 나뉩니다. 빈 줄이 없으면 줄바꿈 기준으로 나뉩니다."></textarea>
+      <div class="script-actions">
+        <button onclick="scriptLoad()">구간 나누기</button>
+        <button onclick="scriptClear()">비우기</button>
+        <span id="scriptInfo" class="script-info"></span>
+      </div>
+      <div class="script-nav" id="scriptNav" style="display:none">
+        <button onclick="scriptStep(-1)">◀ 이전</button>
+        <button class="primary" onclick="scriptStep(1)">▶ 다음 구간 번역</button>
+        <button onclick="scriptTranslateCurrent()">↻ 다시</button>
+      </div>
+      <div class="script-hint" id="scriptHint" style="display:none">단축키: → 다음 · ← 이전 (입력창 밖에서)</div>
+      <div class="script-list" id="scriptList"></div>
+    </details>
 
     <!-- 서버 상태 -->
     <div id="serverStatusBar" style="font-size:12px;color:#94a3b8;padding:6px 2px"></div>
@@ -1369,6 +1402,104 @@ function updateCharCount() {
   const len = document.getElementById("inputText").value.length;
   document.getElementById("charCount").textContent = len;
 }
+
+// ── 강의 스크립트 순차통역 ──────────────────────────
+let scriptSegs = [];
+let scriptIdx = -1;
+const SCRIPT_KEY = "wb_lecture_script";
+
+function splitScript(raw) {
+  const t = raw.replace(/\r/g, "").trim();
+  if (!t) return [];
+  const parts = /\n\s*\n/.test(t) ? t.split(/\n\s*\n/) : t.split("\n");
+  return parts.map(s => s.trim()).filter(Boolean);
+}
+
+function scriptLoad() {
+  const raw = document.getElementById("scriptInput").value;
+  localStorage.setItem(SCRIPT_KEY, raw);
+  scriptSegs = splitScript(raw);
+  scriptIdx = -1;
+  scriptRender();
+  if (!scriptSegs.length) showToast("⚠️ 스크립트를 입력하세요.");
+  else showToast(`📚 ${scriptSegs.length}개 구간으로 나눴습니다.`);
+}
+
+function scriptClear() {
+  document.getElementById("scriptInput").value = "";
+  localStorage.removeItem(SCRIPT_KEY);
+  scriptSegs = []; scriptIdx = -1;
+  scriptRender();
+}
+
+function scriptRender() {
+  const list = document.getElementById("scriptList");
+  list.innerHTML = "";
+  scriptSegs.forEach((s, i) => {
+    const d = document.createElement("div");
+    d.className = "script-seg" + (i === scriptIdx ? " current" : i < scriptIdx ? " done" : "");
+    d.innerHTML = `<span class="no">${i + 1}</span><span></span>`;
+    d.lastChild.textContent = s;
+    d.onclick = () => scriptGo(i);
+    list.appendChild(d);
+  });
+  const has = scriptSegs.length > 0;
+  document.getElementById("scriptNav").style.display = has ? "flex" : "none";
+  document.getElementById("scriptHint").style.display = has ? "block" : "none";
+  document.getElementById("scriptInfo").textContent =
+    has ? `${scriptIdx < 0 ? "-" : scriptIdx + 1} / ${scriptSegs.length}` : "";
+  list.querySelector(".current")?.scrollIntoView({ block: "nearest" });
+}
+
+function scriptGo(i) {
+  if (i < 0 || i >= scriptSegs.length) { showToast(i < 0 ? "첫 구간입니다." : "마지막 구간입니다."); return; }
+  scriptIdx = i;
+  document.getElementById("inputText").value = scriptSegs[i];
+  updateCharCount();
+  scriptRender();
+  doTranslate();
+  scriptPrefetch(i + 1);
+}
+
+function scriptStep(d) { scriptGo(scriptIdx < 0 && d > 0 ? 0 : scriptIdx + d); }
+
+function scriptTranslateCurrent() {
+  if (scriptIdx < 0) return scriptStep(1);
+  const t = scriptSegs[scriptIdx];
+  _translateCache.delete(_cacheKey(t, document.getElementById("sourceLang").value, activeLangs));
+  document.getElementById("inputText").value = t;
+  doTranslate();
+}
+
+async function scriptPrefetch(i) {
+  const t = scriptSegs[i];
+  if (!t || !serverAvailable) return;
+  const srcLang = document.getElementById("sourceLang").value;
+  if (_cacheGet(t, srcLang, activeLangs)) return;
+  const langs = new Set(activeLangs);
+  try {
+    const res = await fetch(`${SERVER_BASE}/api/translate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: t, source_lang: srcLang, target_langs: [...langs] }),
+    });
+    if (res.ok) _cacheSet(t, srcLang, langs, await res.json());
+  } catch {}
+}
+
+document.addEventListener("keydown", e => {
+  if (!scriptSegs.length || /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); scriptStep(1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); scriptStep(-1); }
+});
+
+(function scriptRestore() {
+  const raw = localStorage.getItem(SCRIPT_KEY);
+  if (!raw) return;
+  document.getElementById("scriptInput").value = raw;
+  scriptSegs = splitScript(raw);
+  scriptRender();
+})();
 
 function handleTextareaKey(e) {
   if (e.key === "Enter" && !e.shiftKey) {
