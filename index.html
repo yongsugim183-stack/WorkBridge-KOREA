@@ -704,6 +704,8 @@
       <summary>📚 강의 스크립트 (구간별 순차통역)</summary>
       <textarea id="scriptInput" placeholder="강의 스크립트를 붙여넣으세요. 빈 줄(문단) 기준으로 구간이 나뉩니다. 빈 줄이 없으면 줄바꿈 기준으로 나뉩니다."></textarea>
       <div class="script-actions">
+        <button onclick="document.getElementById('scriptFile').click()">📂 파일 업로드</button>
+        <input type="file" id="scriptFile" accept=".txt,.md,.srt,text/plain" style="display:none" onchange="scriptUpload(this)">
         <button onclick="scriptLoad()">구간 나누기</button>
         <button onclick="scriptClear()">비우기</button>
         <span id="scriptInfo" class="script-info"></span>
@@ -1423,6 +1425,26 @@ function scriptLoad() {
   scriptRender();
   if (!scriptSegs.length) showToast("⚠️ 스크립트를 입력하세요.");
   else showToast(`📚 ${scriptSegs.length}개 구간으로 나눴습니다.`);
+}
+
+async function scriptUpload(input) {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { showToast("⚠️ 파일이 너무 큽니다 (최대 2MB)."); return; }
+  const buf = await file.arrayBuffer();
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch { text = new TextDecoder("euc-kr").decode(buf); }
+  text = text.replace(/^﻿/, "");
+  if (/\.srt$/i.test(file.name)) {
+    text = text.replace(/\r/g, "").split(/\n\s*\n/)
+      .map(b => b.split("\n").filter(l => !/^\d+$/.test(l.trim()) && !/-->/.test(l)).join(" ").trim())
+      .filter(Boolean).join("\n\n");
+  }
+  document.getElementById("scriptInput").value = text;
+  scriptLoad();
+  showToast(`📂 ${file.name} 불러옴 · ${scriptSegs.length}개 구간`);
 }
 
 function scriptClear() {
