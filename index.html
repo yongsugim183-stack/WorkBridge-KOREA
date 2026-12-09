@@ -714,8 +714,9 @@
         <button onclick="scriptStep(-1)">◀ 이전</button>
         <button class="primary" onclick="scriptStep(1)">▶ 다음 구간 번역</button>
         <button onclick="scriptTranslateCurrent()">↻ 다시</button>
+        <button onclick="scriptReset()">⟲ 구간 초기화</button>
       </div>
-      <div class="script-hint" id="scriptHint" style="display:none">단축키: Ctrl+Enter 다음 구간 번역 · Ctrl+Shift+Enter 이전 구간 · → / ← (입력창 밖에서)</div>
+      <div class="script-hint" id="scriptHint" style="display:none">단축키: Ctrl+Enter 다음 구간 번역 · Ctrl+Shift+Enter 이전 구간 · Ctrl+Alt+R 구간 초기화 · → / ← (입력창 밖에서)</div>
       <div class="script-list" id="scriptList"></div>
     </details>
 
@@ -1447,6 +1448,19 @@ async function scriptUpload(input) {
   showToast(`📂 ${file.name} 불러옴 · ${scriptSegs.length}개 구간`);
 }
 
+function scriptReset() {
+  if (!scriptSegs.length) return;
+  scriptIdx = -1;
+  _translateCache.clear();
+  document.getElementById("inputText").value = "";
+  updateCharCount();
+  document.getElementById("sourceDisplay").style.display = "none";
+  document.getElementById("elapsedBadge").style.display = "none";
+  resetCards();
+  scriptRender();
+  showToast("⟲ 구간을 처음 상태로 초기화했습니다.");
+}
+
 function scriptClear() {
   document.getElementById("scriptInput").value = "";
   localStorage.removeItem(SCRIPT_KEY);
@@ -1516,6 +1530,7 @@ document.addEventListener("keydown", e => {
     if (!e.repeat) scriptStep(e.shiftKey ? -1 : 1);
     return;
   }
+  if (e.ctrlKey && e.altKey && e.code === "KeyR") { e.preventDefault(); scriptReset(); return; }
   if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)) return;
   if (e.key === "ArrowRight") { e.preventDefault(); scriptStep(1); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); scriptStep(-1); }
