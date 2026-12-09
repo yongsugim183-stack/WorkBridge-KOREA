@@ -715,7 +715,7 @@
         <button class="primary" onclick="scriptStep(1)">▶ 다음 구간 번역</button>
         <button onclick="scriptTranslateCurrent()">↻ 다시</button>
       </div>
-      <div class="script-hint" id="scriptHint" style="display:none">단축키: → 다음 · ← 이전 (입력창 밖에서)</div>
+      <div class="script-hint" id="scriptHint" style="display:none">단축키: Ctrl+Enter 다음 구간 번역 · Ctrl+Shift+Enter 이전 구간 · → / ← (입력창 밖에서)</div>
       <div class="script-list" id="scriptList"></div>
     </details>
 
@@ -1510,7 +1510,13 @@ async function scriptPrefetch(i) {
 }
 
 document.addEventListener("keydown", e => {
-  if (!scriptSegs.length || /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)) return;
+  if (!scriptSegs.length) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    if (!e.repeat) scriptStep(e.shiftKey ? -1 : 1);
+    return;
+  }
+  if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)) return;
   if (e.key === "ArrowRight") { e.preventDefault(); scriptStep(1); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); scriptStep(-1); }
 });
@@ -1526,6 +1532,7 @@ document.addEventListener("keydown", e => {
 function handleTextareaKey(e) {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
+    if ((e.ctrlKey || e.metaKey) && scriptSegs.length) return;
     doTranslate();
   }
 }
